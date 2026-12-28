@@ -17,7 +17,7 @@ async function film(browser, state, scene) {
     const dev = DEVICE[scene.device || (job.kind === 'reel' ? 'phone' : 'desktop')];
     const ctx = await browser.newContext({ ...dev, ...(scene.as === 'guest' ? {} : { storageState: state }) });
     // Being filmed must never count as a visit.
-    await ctx.route(/\/(analytics\/track|track-click)/, r => r.fulfill({ status: 204, body: '' }));
+    await ctx.route(/\/(analytics\/track|track-click)|googletagmanager|google-analytics|clarity\.ms|connect\.facebook/, r => r.fulfill({ status: 204, body: '' }));
     const p = await ctx.newPage();
     p.setDefaultTimeout(15000);
     await p.addInitScript(clock);
