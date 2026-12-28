@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const { launch } = require('./browser'), clock = require('./clock');
 const work = path.resolve(process.argv[2]), job = JSON.parse(fs.readFileSync(`${work}/job.json`)), voice = JSON.parse(fs.readFileSync(`${work}/voice.json`));
-const STRIDE = +(process.env.FILM_STRIDE || 1), LANES = +(process.env.FILM_LANES || 3), FPS = 30;
+const STRIDE = +(process.env.FILM_STRIDE || 1), LANES = +(process.env.FILM_LANES || 3), FPS = 30, TRIES = STRIDE > 1 ? 1 : 3;
 const DEVICE = {
     desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
     phone: { viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
@@ -172,13 +172,21 @@ const looks = b => [b.look, ...(b.looks || []).map(l => l.on), ...[].concat(b.no
         (b.keep ||= []).push(pic.look);
     }
     if (job.login_url) {
-        const c = await browser.newContext(), p = await c.newPage(), r = await p.goto(job.login_url);
+        const c = await browser.newContext(), p = await c.newPage(); let r;
+        for (let go = 1; go <= 3 && !(r?.status() < 400); go++) { if (go > 1) await p.waitForTimeout(5000 * go); r = await p.goto(job.login_url).catch(e => { if (go === 3) throw new Error(`the demo sign-in: ${e.message.split('\n')[0].slice(0, 90)}`); }); }
         if (!r || r.status() >= 400) throw new Error(`the demo sign-in answered ${r?.status()}`);
         state = await c.storageState(); await c.close();
     }
     const only = process.env.FILM_ONLY?.split(','), todo = job.scenes.filter(s => (s.type || 'film') === 'film' && (!only || only.includes(s.id))), total = todo.length; let done = 0;
     await Promise.all(Array.from({ length: Math.min(LANES, total) }, async () => {
-        for (let s; (s = todo.shift());) { await film(browser, state, s); console.log(`scene ${++done}/${total}`); }
+        for (let s; (s = todo.shift());) {
+            // A slow page or a dropped connection must not cost the whole video: a scene gets three goes.
+            for (let go = 1; ; go++) {
+                try { await film(browser, state, s); break; }
+                catch (e) { if (go === TRIES) throw e; console.log(`scene again, try ${go + 1}`); await new Promise(r => setTimeout(r, 5000 * go)); }
+            }
+            console.log(`scene ${++done}/${total}`);
+        }
     }));
     await browser.close();
 })().catch(e => { fs.writeFileSync(`${work}/error.txt`, e.message); process.exit(1); });
