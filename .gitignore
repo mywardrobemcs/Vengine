@@ -1,0 +1,10 @@
+# working files
+__pycache__/
+*.pyc
+node_modules/
+.venv/
+.env
+work/
+out/
+*.wav
+*.mp4
