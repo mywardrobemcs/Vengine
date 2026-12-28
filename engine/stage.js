@@ -18,7 +18,7 @@ window.setup = d => {
     S = J.scenes.filter(s => !s.only || s.only === D.variant).map((s, i) => {
         const o = { ...s, type: s.type || 'film', a: t, i, tone: TONE[(s.tone ?? i) % TONE.length] }, m = D.meta[s.id], V = k => D.voice[`${s.id}.${k}`];
         if (o.type === 'film') {
-            o.w = m.w; o.h = m.h; o.phone = m.w < m.h; o.s = o.phone ? (tall ? 1.82 : 1.16) : (tall ? .82 : 1.14); o.cx = W / 2; o.cy = tall ? 1130 : o.phone ? 470 : 505; o.top = o.phone ? 0 : 44; o.edge = o.phone ? 11 : 0;
+            o.w = m.w; o.h = m.h; o.phone = m.w < m.h; o.s = o.phone ? (tall ? 1.82 : 1.16) : (tall ? .82 : 1.14); o.cx = W / 2; o.cy = tall ? 1130 : o.phone ? 470 : 505; o.top = o.phone ? (o.bar ? 58 : 0) : 44; o.edge = o.phone ? 11 : 0;
             o.beats = s.beats.map((b, k) => ({ ...b, a: t + m.beats[k][0] / FPS, z: t + m.beats[k][1] / FPS, v: V(k) }));
             o.b = t + m.n / FPS; o.enter = first; first = false;
             o.downs = m.frames.flatMap((f, k) => f[2] && !m.frames[k - 1]?.[2] ? [k / FPS] : []);
@@ -28,6 +28,7 @@ window.setup = d => {
             let q = t + (i ? .25 : .1);
             o.beats = (s.beats || []).map((b, k) => { const v = V(k), x = { ...b, a: q, v }; q += v.len + (b.gap ?? .35); x.z = q; return x; });
             o.b = Math.max(q, t + (s.hold || 0)); if (i) sfx.push(['whoosh', t - .12]);
+            if (o.type === 'dm') { const w0 = o.beats[0], s = o.sentAt != null ? at(w0, o.sentAt) : w0.a + .85 + .16 * o.word.length, g = Math.max(s + .7, o.beats[1] ? at(o.beats[1], o.gotAt) : 0); for (let q = 0; q < o.word.length; q++) sfx.push(['soft', w0.a + .35 + q * .16]); sfx.push(['whoosh', s], ['pop', g], ['click', g + 1.5]); o.b = Math.max(o.b, g + 2.6); }
             if (o.type === 'steps') o.beats.forEach(b => sfx.push(['pop', b.a]));
         }
         o.notes = o.beats.flatMap(b => arr(b.note).map(n => ({ ...n, a: at(b, n.at) + .15, b: n.to ? at(b, n.to) : b.z - .1 })));
@@ -63,7 +64,7 @@ async function crop(el, pic, t, w, maxH) {
     const m = metaOf(pic.scene), bt = m.beats[pic.beat || 0], f = cl(Math.round(lerp(bt[0], bt[1] - 1, pic.at ?? .7) + (pic.live === false ? 0 : t * FPS * .8)), 0, m.n - 1);
     let r = rect(pic.scene, pic.look, f); if (!r) return 0; r = [...r];
     const pad = pic.pad ?? 0; r = [r[0] + r[2] * pad, r[1] + r[3] * pad, r[2] * (1 - 2 * pad), r[3] * (1 - 2 * pad)];
-    if (maxH && r[3] / r[2] * w > maxH) { const h = r[2] * maxH / w; r[1] += (r[3] - h) / 2; r[3] = h; }
+    if (maxH && r[3] / r[2] * w > maxH) { const h = r[2] * maxH / w; r[1] += (r[3] - h) * (pic.y ?? .5); r[3] = h; }
     const im = el.querySelector('img'), k = w / r[2];
     el.style.width = w + 'px'; el.style.height = r[3] * k + 'px'; im.style.width = m.w * k + 'px'; im.style.left = -r[0] * k + 'px'; im.style.top = -r[1] * k + 'px';
     await load(im, src(pic.scene, f)); return r[3] * k;
@@ -82,7 +83,7 @@ const CARDS = {
             e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.opacity = cl(k * 4); e.style.transform = `rotate(${rot}deg) scale(${(.35 + .65 * k) * (1 + L * .006)})`; e.style.zIndex = i;
             const l = $('pl' + i); if (l) { l.style.zIndex = 9; l.style.left = x + w0 / 2 + 'px'; l.style.top = y + h - 30 + 'px'; l.style.transform = `translateX(-50%) rotate(-2deg) scale(${back(P(L, a + .25, .4))})`; }
         }
-        if (n === 2 && o.arrow !== false) $('pa').setAttribute('d', tall ? `M150 ${top + room * .52}c-20 130 50 220 190 235m-58-60l62 62-74 50` : `M${W / 2 - 60} ${top - 34}c40-34 90-34 124 0m-6-46l10 52-52 0`), $('pa').style.strokeDashoffset = 1 - out(P(L, .55, .45)); else $('pa').style.display = 'none';
+        if (n === 2 && o.arrow !== false) $('pa').setAttribute('d', tall ? `M150 ${top + room * .52}c-20 130 50 220 190 235m-58-60l62 62-74 50` : `M${W / 2 - 60} ${top - 34}c40-34 90-34 124 0m-6-46l10 52-52 0`), $('pa').style.strokeDashoffset = 1 - out(P(L, Math.max(.55, o.pics[1].on != null ? at(o.beats[0], o.pics[1].on) - o.a - .3 : 0), .45)); else $('pa').style.display = 'none';
     },
     // One big statement, a new one per beat if the beat brings its own.
     async words(o, t) {
@@ -101,6 +102,22 @@ const CARDS = {
         card(o.id, () => `<div class=abs id=tt style="width:${W}px;top:${tall ? 820 : 320}px;display:grid;justify-items:center;gap:26px"><div style="display:flex;align-items:center;gap:26px;font-size:84px;font-weight:750;letter-spacing:-.035em">${logo(104)}${esc(o.title || B.name)}</div><div class=hand style="font-size:74px;text-align:center;max-width:${W - 120}px">${esc(o.sub || '')}</div></div>${Array.from({ length: N }, (_, i) => `<img class=toy id=ty${i} src="${toy(i + (o.shift || 0))}" width=250>`).join('')}`);
         $('tt').style.transform = `scale(${.7 + .3 * back(P(L, 0, .5))})`; $('tt').style.opacity = P(L, 0, .2);
         for (let i = 0; i < N; i++) { const g = i / N * Math.PI * 2 - Math.PI / 2 + .26, k = back(P(L, .2 + i * .06, .5)), e = $('ty' + i), x = W / 2 + Math.cos(g) * (tall ? 380 : 770) - 125, y = (tall ? 950 : 435) + Math.sin(g) * (tall ? 660 : 325) - 125; e.style.left = x + 'px'; e.style.top = y + Math.sin(t * 2.2 + i) * 9 + 'px'; e.style.transform = `scale(${k}) rotate(${Math.sin(t * 1.7 + i * 2) * 5}deg)`; }
+    },
+    // Comment a word, get a message: typed, sent, answered. Drawn plainly, it is nobody's app.
+    async dm(o, t) {
+        const w = 900, b = o.beats, a1 = b[0].a + .35, word = o.word, sent = o.sentAt != null ? at(b[0], o.sentAt) : a1 + .16 * word.length + .5, got = Math.max(sent + .7, b[1] ? at(b[1], o.gotAt) : 0), tap = got + 1.5;
+        card(o.id, () => `<h1 class=abs id=dt style="width:${W}px;padding:0 70px;top:${tall ? 230 : 60}px;font-size:${o.size || 118}px">${rich(o.title)}</h1>
+            <div class="abs chat" id=dc style="width:${w}px;left:${(W - w) / 2}px;top:${tall ? 560 : 250}px"><small>Comments</small><div class=row id=dy><i>You</i><div class=say>${esc(word)}</div></div><div class=write><span id=dw></span><b id=ds>Post</b></div></div>
+            <div class="abs chat" id=dm style="width:${w}px;left:${(W - w) / 2}px;top:${tall ? 1010 : 560}px"><small>Messages</small><div class=row><i class=me>${logo(74)}</i><div class=say><strong>${esc(B.name)}</strong>${esc(o.reply)}<div class=lnk id=dl>${esc(o.link || B.site)}</div></div></div></div>
+            ${o.sub ? `<div class="abs hand" id=dz style="width:${W}px;text-align:center;top:${tall ? 1480 : 940}px;font-size:76px">${esc(o.sub)}</div>` : ''}<svg class="abs fill"><circle id=dh r=36 fill=${B.c.ink} fill-opacity=.22 stroke=#fff stroke-width=5 /></svg>`);
+        const L = t - o.a, n = t < sent ? Math.floor(cl((t - a1) / (.16 * word.length)) * word.length + .001) : 0, y0 = tall ? 560 : 250;
+        $('dt').style.transform = `scale(${back(P(L, 0, .45))})`; $('dc').style.transform = `scale(${back(P(L, .12, .45))})`;
+        $('dw').textContent = n ? word.slice(0, n) + '|' : 'Add a comment'; $('dw').style.opacity = n ? 1 : .45; $('ds').style.transform = `scale(${1 - .12 * Math.max(0, 1 - Math.abs(t - sent) / .12)})`;
+        $('dy').style.opacity = P(t, sent, .12); $('dy').style.transform = `scale(${back(P(t, sent, .4))})`;
+        const k = back(P(t, got, .5)); $('dm').style.opacity = P(t, got, .12); $('dm').style.transform = `translateY(${(1 - k) * 260}px) scale(${.8 + .2 * k})`;
+        const hit = P(t, tap, .35); $('dl').style.transform = `scale(${1 - .07 * Math.sin(Math.PI * hit)})`; if ($('dz')) $('dz').style.transform = `rotate(-2deg) scale(${back(P(t, tap + .2, .45))})`;
+        const A = [W - 175, y0 + 308], box = $('dl').getBoundingClientRect(), Z = [box.left + box.width * .6, box.top + box.height * .55], m = io(P(t, got + .45, .8)), s0 = io(P(t, a1 - .3, .6));
+        $('dh').setAttribute('cx', lerp(lerp(W * .7, A[0], s0), Z[0], m)); $('dh').setAttribute('cy', lerp(lerp(H * .8, A[1], s0), Z[1], m));
     },
     // The ending: a wall of pictures behind one ask.
     async outro(o, t) {
@@ -136,18 +153,20 @@ window.render = async t => {
     if (!isFilm) await CARDS[o.type](o, t);
     else {
         const i = frameAt(o.id, t - o.a); await load($('im'), src(o.id, i));
-        $('view').style.width = o.w + 'px'; $('view').style.height = o.h + 'px'; $('win').style.width = o.w + o.edge * 2 + 'px';
+        $('view').style.width = o.w + 'px'; $('view').style.height = o.h + 'px'; $('win').style.width = o.w + o.edge * 2 + 'px'; document.body.classList.toggle('barred', !!o.bar);
+        // bar: "type" writes the address first, and the page appears once it is there.
+        const site = B.site || '', typed = o.bar === 'type' ? cl((t - o.a - .25) / .9) : 1; $('addr').textContent = site.slice(0, Math.round(site.length * typed)) + (typed < 1 ? '|' : ''); $('im').style.opacity = o.bar === 'type' ? P(t, o.a + 1.2, .18) : 1;
         const pos = q => typeof q === 'string' ? (r => r ? [r[0] + r[2] / 2, r[1] + r[3] / 2] : [o.w / 2, o.h / 2])(rect(o.id, q, i)) : q;
         let j = 0; while (j < o.cam.length - 1 && t >= o.cam[j + 1][0]) j++;
         const a = o.cam[j], b = o.cam[Math.min(j + 1, o.cam.length - 1)], k = a === b ? 1 : io(P(t, a[0], b[0] - a[0])), pa = pos(a[1]), pb = pos(b[1]);
         const z = lerp(a[2], b[2], k) + Math.sin(t * .6) * .004, x = lerp(pa[0], pb[0], k), y = lerp(pa[1], pb[1], k), s = o.s * z, ww = o.w * s, hh = o.h * s;
         let x0 = o.cx - x * s, y0 = o.cy - y * s;
         // Tall: the words own the top, so the window starts below them, and slides up behind a soft edge to show something low down.
-        if (tall) { y0 = cl(y0, Math.min(430, H - 60 - hh), 430); x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; }
+        if (tall) { y0 += o.top * s; const y1 = 430 + o.top * o.s; y0 = cl(y0, Math.min(y1, H - 60 - hh), y1); x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; }
         else if (o.phone) { x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; y0 = hh > H - 170 ? cl(y0, Math.min(40, H - 150 - hh), 40) : (H - 130 - hh) / 2; }
         else { x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; if (hh > H - 250) y0 = cl(y0, H - 190 - hh, 62); }
         const inn = back(P(t, o.a, o.enter ? .55 : .45)), X = q => x0 + q * s, Y = q => y0 + q * s + (1 - inn) * H * (o.i ? .8 : .12);
-        $('clip').style.maskImage = tall && y0 < 425 ? 'linear-gradient(transparent 408px,#000 440px)' : '';
+        $('clip').style.maskImage = tall && y0 - o.top * s < 425 ? 'linear-gradient(transparent 408px,#000 440px)' : '';
         $('win').style.transform = `translate(${X(0) - o.edge * s}px,${Y(0) - (o.top + o.edge) * s}px) scale(${s})`;
         for (const n of o.notes) {
             if (t < n.a || t > n.b) continue; const r = n.on ? rect(o.id, n.on, i) : [o.w / 2, o.h / 2, 0, 0]; if (!r) continue;
@@ -165,6 +184,9 @@ window.render = async t => {
         ink += o.phone ? `<circle cx=${ux} cy=${uy} r=${fr[2] ? 34 : 42} fill="${B.c.ink}" fill-opacity=${fr[2] ? .34 : .18} stroke=#fff stroke-width=5 />`
             : `<g transform="translate(${ux} ${uy}) scale(${2.1 * (fr[2] ? .86 : 1)})"><path d="M0 0v21.500l5.300-4.900 3.500 8.200 4-1.700-3.500-8h7.200z" fill="${B.c.ink}" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></g>`;
     }
+    // Where we are in a how-to: "Step 1", above the words.
+    const st = $('stepno'); st.style.display = o.step ? '' : 'none';
+    if (o.step) { st.textContent = o.step; st.style.top = (tall ? 78 : 40) + 'px'; st.style.transform = `translateX(-50%) scale(${prev?.step === o.step ? 1 : back(P(t, o.a, .45))})`; }
     $('ink').innerHTML = ink; $('tags').innerHTML = tags;
     $('dim').style.cssText = dim?.[4] > 0 ? `border-radius:20px;left:${dim[0]}px;top:${dim[1]}px;width:${dim[2]}px;height:${dim[3]}px;box-shadow:0 0 0 6px ${B.c.accent},0 0 0 3000px rgba(29,42,36,.3);opacity:${dim[4]}` : 'display:none';
     const showChap = o.chapter && t < o.a + 2.3 && isFilm; $('chap').style.display = showChap ? 'flex' : 'none';
@@ -175,7 +197,7 @@ window.render = async t => {
 
 // The cover or thumbnail: a few huge words and one real picture.
 window.thumb = async () => {
-    const T = J.thumb || {}, pics = T.pics || []; for (const i of ['scene', 'dim', 'chap', 'cap', 'line', 'ink', 'tags']) $(i).style.display = 'none';
+    const T = J.thumb || {}, pics = T.pics || []; for (const i of ['scene', 'stepno', 'dim', 'chap', 'cap', 'line', 'ink', 'tags']) $(i).style.display = 'none';
     document.body.style.background = T.tone || TONE[(T.toneNo ?? 0) % TONE.length]; if (B.pattern) $('bg').style.background = `url("data:image/svg+xml,${encodeURIComponent(B.pattern)}")`;
     $('card').style.display = ''; made = '';
     $('card').innerHTML = `<h1 class=abs id=th style="${tall ? `width:${W}px;padding:0 60px;top:300px;font-size:${T.size || 150}px` : `width:${pics.length ? 960 : W - 120}px;left:60px;font-size:${T.size || 158}px;text-align:${pics.length ? 'left' : 'center'}`};font-weight:800">${rich(T.text)}</h1>${pics.map((p, i) => `<div id=q${i} class=crop style="border:14px solid #fff"><img></div>`).join('')}<div class=abs style="${tall ? `left:0;width:${W}px;justify-content:center;top:${H - 330}px;font-size:54px` : `left:64px;top:${H - 130}px;font-size:46px`};display:flex;align-items:center;gap:18px;font-weight:750;letter-spacing:-.02em">${logo(tall ? 76 : 66)}${esc(B.name)}</div>`;
