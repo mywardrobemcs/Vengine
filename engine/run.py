@@ -114,6 +114,8 @@ def prepare(folder, job):
 
 def main(mode, what, folder=None):
     if mode == "job":
+        if not (os.environ.get("HUB_URL") and os.environ.get("HUB_KEY")):
+            print("::error::HUB_URL and HUB_KEY are not set in this repository's Actions secrets"); sys.exit(1)
         hub = Hub(what)
         try:
             job = hub.call("job")
