@@ -1,0 +1,50 @@
+name: run
+run-name: job ${{ inputs.job }}
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: id
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ inputs.job }}
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: voice-1
+      - name: Install
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null && break
+            sleep 15
+          done
+          pip install -q -r requirements.txt
+          npm ci --silent
+          npx playwright install --with-deps chromium > /dev/null
+      - name: Run
+        env:
+          HUB_URL: ${{ secrets.HUB_URL }}
+          HUB_KEY: ${{ secrets.HUB_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          JOB: ${{ inputs.job }}
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+        run: python -W ignore -m engine.run job "$JOB"

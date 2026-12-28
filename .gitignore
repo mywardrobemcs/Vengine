@@ -8,3 +8,4 @@ work/
 out/
 *.wav
 *.mp4
+!voices/*.wav
