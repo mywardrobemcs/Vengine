@@ -37,8 +37,8 @@ class Hub:
     def tell(self, **kw):
         try:
             self.call("progress", json.dumps(kw).encode(), {"Content-Type": "application/json"})
-        except Problem:
-            print("could not report progress")
+        except Problem as e:
+            print(f"could not report progress: {e}")
 
     def deliver(self, files, meta):
         """Streams the files from disk; a video is never held in memory."""
