@@ -10,6 +10,7 @@ const DEVICE = {
     phone: { viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
 };
 const abs = u => new URL(u, job.base_url).href;
+const MARK = () => ({ name: 'film', value: '1', url: job.base_url });
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const letters = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -17,6 +18,7 @@ async function film(browser, state, scene) {
     const dev = DEVICE[scene.device || (job.kind === 'reel' ? 'phone' : 'desktop')];
     const ctx = await browser.newContext({ ...dev, ...(scene.as === 'guest' ? {} : { storageState: state }) });
     // Being filmed must never count as a visit.
+    if (job.base_url) await ctx.addCookies([MARK()]);
     await ctx.route(/\/(analytics\/track|track-click)|googletagmanager|google-analytics|clarity\.ms|connect\.facebook/, r => r.fulfill({ status: 204, body: '' }));
     const p = await ctx.newPage();
     p.setDefaultTimeout(15000);
@@ -172,7 +174,7 @@ const looks = b => [b.look, ...(b.looks || []).map(l => l.on), ...[].concat(b.no
         (b.keep ||= []).push(pic.look);
     }
     if (job.login_url) {
-        const c = await browser.newContext(), p = await c.newPage(); let r;
+        const c = await browser.newContext(); if (job.base_url) await c.addCookies([MARK()]); const p = await c.newPage(); let r;
         for (let go = 1; go <= 3 && !(r?.status() < 400); go++) { if (go > 1) await p.waitForTimeout(5000 * go); r = await p.goto(job.login_url).catch(e => { if (go === 3) throw new Error(`the demo sign-in: ${e.message.split('\n')[0].slice(0, 90)}`); }); }
         if (!r || r.status() >= 400) throw new Error(`the demo sign-in answered ${r?.status()}`);
         state = await c.storageState(); await c.close();
