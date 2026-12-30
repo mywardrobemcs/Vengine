@@ -30,9 +30,11 @@ async function film(browser, state, scene) {
 
     const settle = async () => {
         await p.waitForLoadState('load'); await p.waitForTimeout(700);
-        await p.evaluate(css => { if (css) { const s = document.createElement('style'); s.textContent = css; document.head.append(s); } __rec(true); }, [job.hide, scene.hide].filter(Boolean).map(h => `${h}{display:none!important}`).join(''));
+        await p.evaluate(css => { if (css) { const s = document.createElement('style'); s.textContent = css; document.head.append(s); } __rec(true); }, [job.hide, scene.hide].filter(Boolean).map(h => `${h}{display:none!important}`).join('') + alone);
         await aim();
     };
+    // full: one thing on the page, on its own, over the whole picture.
+    const alone = scene.full ? `body *{visibility:hidden!important}${scene.full}{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;margin:0!important;border-radius:0!important;z-index:99999!important;background:${(job.brand?.tones || ['#eee'])[(scene.tone || 0) % (job.brand?.tones?.length || 1)]}!important}` : '';
     const aim = async () => {
         for (const s of watch) {
             const h = await p.locator(s).filter({ visible: true }).first().elementHandle({ timeout: 40 }).catch(() => null);

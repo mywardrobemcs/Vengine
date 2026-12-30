@@ -19,6 +19,7 @@ window.setup = d => {
         const o = { ...s, type: s.type || 'film', a: t, i, tone: TONE[(s.tone ?? i) % TONE.length] }, m = D.meta[s.id], V = k => D.voice[`${s.id}.${k}`];
         if (o.type === 'film') {
             o.w = m.w; o.h = m.h; o.phone = m.w < m.h; o.s = o.phone ? (tall ? 1.82 : 1.16) : (tall ? .82 : 1.14); o.cx = W / 2; o.cy = tall ? 1130 : o.phone ? 470 : 505; o.top = o.phone ? (o.bar ? 58 : 0) : 44; o.edge = o.phone ? 11 : 0;
+            if (o.full) { o.s = Math.max(W / m.w, H / m.h); o.top = o.edge = 0; o.cy = H / 2 + (tall ? 110 : 0); if (i) sfx.push(['pop', t]); }
             o.beats = s.beats.map((b, k) => ({ ...b, a: t + m.beats[k][0] / FPS, z: t + m.beats[k][1] / FPS, v: V(k) }));
             o.b = t + m.n / FPS; o.enter = first; first = false;
             o.downs = m.frames.flatMap((f, k) => f[2] && !m.frames[k - 1]?.[2] ? [k / FPS] : []);
@@ -137,18 +138,18 @@ const chunks = b => {
     return b.ch = C;
 };
 const caption = (o, t) => {
-    const b = o.beats.findLast(b => t >= b.a - .02), c = $('cap'), hide = !b || !b.say || t > b.a + b.v.len + .4 || o.captions === false || (tall && o.type !== 'film' && o.type !== 'brand' && !o.captions);
+    const b = o.beats.findLast(b => t >= b.a - .02), c = $('cap'), hide = !b || !b.say || t > b.a + b.v.len + .4 || o.captions === false || (o.full && o.title) || (tall && o.type !== 'film' && o.type !== 'brand' && !o.captions);
     c.style.display = hide ? 'none' : 'flex'; if (hide) return;
     const s = t - b.a, C = chunks(b), g = C.findLast(g => s >= g[0][1] - .08) || C[0], N = b.v.len;
     c.innerHTML = '<div>' + g.map(([x, a], i) => { const z = g[i + 1]?.[1] ?? C[C.indexOf(g) + 1]?.[0][1] ?? N; return `<span class="${s >= a - .04 ? (s < z - .04 ? 'now' : 'on') : ''}">${esc(x)}</span>`; }).join(' ') + '</div>';
-    if (tall) Object.assign(c.style, { top: '150px', height: '250px' }); else Object.assign(c.style, { top: 'auto', bottom: '58px' });
+    if (tall) Object.assign(c.style, { top: o.full ? '250px' : '150px', height: '250px' }); else Object.assign(c.style, { top: 'auto', bottom: '58px' });
 };
 
 window.render = async t => {
     const o = S.findLast(s => t >= s.a) || S[0], prev = S[o.i - 1], hex = x => [1, 3, 5].map(j => parseInt(x.slice(j, j + 2), 16)), A = hex(prev?.tone || o.tone), Z = hex(o.tone), k0 = P(t, o.a, .5);
     document.body.style.background = `rgb(${A.map((v, j) => Math.round(lerp(v, Z[j], k0)))})`;
     if (B.pattern) $('bg').style.background = `url("data:image/svg+xml,${encodeURIComponent(B.pattern)}") ${-t * 9}px ${-t * 6}px`;
-    const isFilm = o.type === 'film'; $('scene').style.display = isFilm ? '' : 'none'; $('card').style.display = isFilm ? 'none' : ''; document.body.classList.toggle('phone', !!o.phone);
+    const isFilm = o.type === 'film'; $('scene').style.display = isFilm ? '' : 'none'; $('card').style.display = isFilm ? 'none' : ''; document.body.classList.toggle('phone', !!o.phone && !o.full); document.body.classList.toggle('full', !!o.full);
     let ink = '', tags = '', dim = null;
     if (!isFilm) await CARDS[o.type](o, t);
     else {
@@ -161,12 +162,13 @@ window.render = async t => {
         const a = o.cam[j], b = o.cam[Math.min(j + 1, o.cam.length - 1)], k = a === b ? 1 : io(P(t, a[0], b[0] - a[0])), pa = pos(a[1]), pb = pos(b[1]);
         const z = lerp(a[2], b[2], k) + Math.sin(t * .6) * .004, x = lerp(pa[0], pb[0], k), y = lerp(pa[1], pb[1], k), s = o.s * z, ww = o.w * s, hh = o.h * s;
         let x0 = o.cx - x * s, y0 = o.cy - y * s;
+        if (o.full) { x0 = cl(x0, W - ww, 0); y0 = cl(y0, H - hh, 0); }
         // Tall: the words own the top, so the window starts below them, and slides up behind a soft edge to show something low down.
-        if (tall) { y0 += o.top * s; const y1 = 430 + o.top * o.s; y0 = cl(y0, Math.min(y1, H - 60 - hh), y1); x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; }
+        else if (tall) { y0 += o.top * s; const y1 = 430 + o.top * o.s; y0 = cl(y0, Math.min(y1, H - 60 - hh), y1); x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; }
         else if (o.phone) { x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; y0 = hh > H - 170 ? cl(y0, Math.min(40, H - 150 - hh), 40) : (H - 130 - hh) / 2; }
         else { x0 = ww > W - 80 ? cl(x0, W - 40 - ww, 40) : (W - ww) / 2; if (hh > H - 250) y0 = cl(y0, H - 190 - hh, 62); }
-        const inn = back(P(t, o.a, o.enter ? .55 : .45)), X = q => x0 + q * s, Y = q => y0 + q * s + (1 - inn) * H * (o.i ? .8 : .12);
-        $('clip').style.maskImage = tall && y0 - o.top * s < 425 ? 'linear-gradient(transparent 408px,#000 440px)' : '';
+        const inn = o.full ? 1 : back(P(t, o.a, o.enter ? .55 : .45)), X = q => x0 + q * s, Y = q => y0 + q * s + (1 - inn) * H * (o.i ? .8 : .12);
+        $('clip').style.maskImage = tall && !o.full && y0 - o.top * s < 425 ? 'linear-gradient(transparent 408px,#000 440px)' : '';
         $('win').style.transform = `translate(${X(0) - o.edge * s}px,${Y(0) - (o.top + o.edge) * s}px) scale(${s})`;
         for (const n of o.notes) {
             if (t < n.a || t > n.b) continue; const r = n.on ? rect(o.id, n.on, i) : [o.w / 2, o.h / 2, 0, 0]; if (!r) continue;
@@ -181,9 +183,10 @@ window.render = async t => {
         }
         const F = metaOf(o.id).frames, fr = F[i], ux = X(fr[0]), uy = Y(fr[1]);
         for (const c of o.downs) { const q = (t - o.a - c) / .5; if (q >= 0 && q < 1) { const f = F[Math.round(c * FPS)]; ink += `<circle cx=${X(f[0])} cy=${Y(f[1])} r=${14 + out(q) * 64} fill=none stroke=${B.c.accent} stroke-width=${9 * (1 - q)} opacity=${1 - q} />`; } }
-        ink += o.phone ? `<circle cx=${ux} cy=${uy} r=${fr[2] ? 34 : 42} fill="${B.c.ink}" fill-opacity=${fr[2] ? .34 : .18} stroke=#fff stroke-width=5 />`
+        if (!o.full) ink += o.phone ? `<circle cx=${ux} cy=${uy} r=${fr[2] ? 34 : 42} fill="${B.c.ink}" fill-opacity=${fr[2] ? .34 : .18} stroke=#fff stroke-width=5 />`
             : `<g transform="translate(${ux} ${uy}) scale(${2.1 * (fr[2] ? .86 : 1)})"><path d="M0 0v21.500l5.300-4.900 3.500 8.200 4-1.700-3.500-8h7.200z" fill="${B.c.ink}" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></g>`;
     }
+    if (o.full && o.title) tags += `<h1 class=abs style="width:${W}px;padding:0 70px;top:${tall ? 262 : 70}px;font-size:${o.size || 124}px;transform:scale(${back(P(t, o.a + .05, .4))})">${rich(o.title)}</h1>${o.pill ? `<div class=abs style="width:${W}px;top:${tall ? 420 : 860}px;display:grid;place-items:center;transform:scale(${back(P(t, o.a + .3, .4))})"><div class=pill style="font-size:50px;padding:20px 52px 26px">${esc(o.pill)}</div></div>` : ''}`;
     // Where we are in a how-to: "Step 1", above the words.
     const st = $('stepno'); st.style.display = o.step ? '' : 'none';
     if (o.step) { st.textContent = o.step; st.style.top = (tall ? 78 : 40) + 'px'; st.style.transform = `translateX(-50%) scale(${prev?.step === o.step ? 1 : back(P(t, o.a, .45))})`; }
