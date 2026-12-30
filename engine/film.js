@@ -26,18 +26,18 @@ async function film(browser, state, scene) {
     const cdp = await ctx.newCDPSession(p), dir = `${work}/clips/${scene.id}`;
     fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     const W = dev.viewport.width, H = dev.viewport.height, hand = { x: W * .7, y: H * .75, down: 0 }, log = { w: W, h: H, frames: [], beats: [] };
-    let n = 0, watch = [], beat = null, since = 0;
+    let filled = false, n = 0, watch = [], beat = null, since = 0;
 
     const settle = async () => {
         await p.waitForLoadState('load'); await p.waitForTimeout(700);
-        await p.evaluate(css => { if (css) { const s = document.createElement('style'); s.textContent = css; document.head.append(s); } __rec(true); }, [job.hide, scene.hide].filter(Boolean).map(h => `${h}{display:none!important}`).join('') + alone);
+        await p.evaluate(css => { if (css) { const s = document.createElement('style'); s.textContent = css; document.head.append(s); } __rec(true); }, [job.hide, scene.hide].filter(Boolean).map(h => `${h}{display:none!important}`).join(''));
         await aim();
     };
     // full: one thing on the page, on its own, over the whole picture.
-    const alone = scene.full ? `body *{visibility:hidden!important}${scene.full}{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;margin:0!important;border-radius:0!important;z-index:99999!important;background:${(job.brand?.tones || ['#eee'])[(scene.tone || 0) % (job.brand?.tones?.length || 1)]}!important}` : '';
+    const alone = scene.full ? `body *{visibility:hidden!important}${scene.full.split(',').map(x => x + ' *').join(',')}{visibility:visible!important}${scene.full}{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;margin:0!important;border-radius:0!important;z-index:99999!important;background:${(job.brand?.tones || ['#eee'])[(scene.tone || 0) % (job.brand?.tones?.length || 1)]}!important}` : '';
     const aim = async () => {
         for (const s of watch) {
-            const h = await p.locator(s).filter({ visible: true }).first().elementHandle({ timeout: 40 }).catch(() => null);
+            const h = await p.locator(s).filter({ visible: true }).first().elementHandle({ timeout: 250 }).catch(() => null);
             if (h) await p.evaluate(([k, e]) => { __watch[k] = e; }, [s, h]).catch(() => {});
         }
     };
@@ -136,6 +136,8 @@ async function film(browser, state, scene) {
         // Hold until the voice reaches this word of the line.
         async on(word) { const at = since + Math.round(wordAt(word) * FPS); if (at > n) await shoot(at - n); },
         async until(s) { for (let i = 0; i < 150; i++) { if (await p.locator(s).filter({ visible: true }).count()) return; await shoot(); } throw new Error(`never appeared: ${s}`); },
+        // In "before": fill the picture now, so what is drawn next is drawn at that size.
+        async full() { if (!alone || filled) return; filled = true; await p.evaluate(c => { const s = document.createElement('style'); s.textContent = c; document.head.append(s); dispatchEvent(new Event('resize')); }, alone); await shoot(4); },
         async open(u) { await p.goto(abs(u)); await settle(); },
     };
     const run = async list => {
@@ -147,7 +149,9 @@ async function film(browser, state, scene) {
     };
     try {
         await p.goto(abs(scene.open)); await settle();
-        if (scene.before) { await run(scene.before); fs.readdirSync(dir).forEach(f => fs.unlinkSync(`${dir}/${f}`)); log.frames = []; n = 0; }
+        if (scene.before) await run(scene.before);
+        await moves.full();
+        if (scene.before || alone) { fs.readdirSync(dir).forEach(f => fs.unlinkSync(`${dir}/${f}`)); log.frames = []; n = 0; }
         for (const [i, b] of scene.beats.entries()) {
             beat = b; since = n;
             watch = [...new Set([...watch.slice(-6), ...looks(b)])]; await aim();

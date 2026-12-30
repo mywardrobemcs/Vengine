@@ -30,6 +30,7 @@ window.setup = d => {
             o.beats = (s.beats || []).map((b, k) => { const v = V(k), x = { ...b, a: q, v }; q += v.len + (b.gap ?? .35); x.z = q; return x; });
             o.b = Math.max(q, t + (s.hold || 0)); if (i) sfx.push(['whoosh', t - .12]);
             if (o.type === 'dm') { const w0 = o.beats[0], s = o.sentAt != null ? at(w0, o.sentAt) : w0.a + .85 + .16 * o.word.length, g = Math.max(s + .7, o.beats[1] ? at(o.beats[1], o.gotAt) : 0); for (let q = 0; q < o.word.length; q++) sfx.push(['soft', w0.a + .35 + q * .16]); sfx.push(['whoosh', s], ['pop', g], ['click', g + 1.5]); o.b = Math.max(o.b, g + 2.6); }
+            if (o.type === 'story') o.beats.forEach(b => sfx.push(['pop', b.a]));
             if (o.type === 'steps') o.beats.forEach(b => sfx.push(['pop', b.a]));
         }
         o.notes = o.beats.flatMap(b => arr(b.note).map(n => ({ ...n, a: at(b, n.at) + .15, b: n.to ? at(b, n.to) : b.z - .1 })));
@@ -104,6 +105,14 @@ const CARDS = {
         $('tt').style.transform = `scale(${.7 + .3 * back(P(L, 0, .5))})`; $('tt').style.opacity = P(L, 0, .2);
         for (let i = 0; i < N; i++) { const g = i / N * Math.PI * 2 - Math.PI / 2 + .26, k = back(P(L, .2 + i * .06, .5)), e = $('ty' + i), x = W / 2 + Math.cos(g) * (tall ? 380 : 770) - 125, y = (tall ? 950 : 435) + Math.sin(g) * (tall ? 660 : 325) - 125; e.style.left = x + 'px'; e.style.top = y + Math.sin(t * 2.2 + i) * 9 + 'px'; e.style.transform = `scale(${k}) rotate(${Math.sin(t * 1.7 + i * 2) * 5}deg)`; }
     },
+    // A true story, a screen at a time, on the dark: huge lines that land on their words (`lines`), or the source's own words with the part that matters marked (`proof`).
+    async story(o, t) {
+        const b = o.beats.findLast(b => t >= b.a - .06) || o.beats[0], k = o.beats.indexOf(b), L = arr(b.lines).map(x => typeof x === 'string' ? { t: x } : x), q = b.proof, mark = s => esc(s).replace(/\*(.+?)\*/, '<mark id=pm>$1</mark>');
+        card(o.id + k, () => `<div class="abs fill dark"></div><div class="abs fill" id=sg style="display:grid;place-content:center;justify-items:center;gap:${tall ? 22 : 12}px;padding:${tall ? '260px 60px 160px' : '40px 140px 150px'}">${q ? `<div class=proof><small>${esc(q.source)}</small><p>${mark(q.quote)}</p></div>` : L.map((x, i) => `<h1 id=sl${i} style="font-size:${x.size || (tall ? 200 : 170)}px">${rich(x.t)}</h1>`).join('')}</div>`);
+        const s = t - b.a; $('sg').style.transform = `scale(${1 + .1 * (1 - out(P(s, 0, .22))) + .03 * cl(s / Math.max(.5, b.z - b.a))})`;
+        L.forEach((x, i) => { const p = x.at == null ? (i ? P(s, i * .25, .25) : 1) : P(t, at(b, x.at) - .05, .25); $('sl' + i).style.transform = `scale(${back(p)})`; });
+        if (q) $('pm').style.backgroundSize = `${io(P(t, (q.at != null ? at(b, q.at) : b.a + .5), .7)) * 100}% 100%`;
+    },
     // Comment a word, get a message: typed, sent, answered. Drawn plainly, it is nobody's app.
     async dm(o, t) {
         const w = 900, b = o.beats, a1 = b[0].a + .35, word = o.word, sent = o.sentAt != null ? at(b[0], o.sentAt) : a1 + .16 * word.length + .5, got = Math.max(sent + .7, b[1] ? at(b[1], o.gotAt) : 0), tap = got + 1.5;
@@ -138,18 +147,18 @@ const chunks = b => {
     return b.ch = C;
 };
 const caption = (o, t) => {
-    const b = o.beats.findLast(b => t >= b.a - .02), c = $('cap'), hide = !b || !b.say || t > b.a + b.v.len + .4 || o.captions === false || (o.full && o.title) || (tall && o.type !== 'film' && o.type !== 'brand' && !o.captions);
+    const b = o.beats.findLast(b => t >= b.a - .02), c = $('cap'), hide = !b || !b.say || t > b.a + b.v.len + .4 || o.captions === false || (o.full && o.title) || (tall && o.type !== 'film' && o.type !== 'brand' && o.type !== 'story' && !o.captions);
     c.style.display = hide ? 'none' : 'flex'; if (hide) return;
     const s = t - b.a, C = chunks(b), g = C.findLast(g => s >= g[0][1] - .08) || C[0], N = b.v.len;
     c.innerHTML = '<div>' + g.map(([x, a], i) => { const z = g[i + 1]?.[1] ?? C[C.indexOf(g) + 1]?.[0][1] ?? N; return `<span class="${s >= a - .04 ? (s < z - .04 ? 'now' : 'on') : ''}">${esc(x)}</span>`; }).join(' ') + '</div>';
-    if (tall) Object.assign(c.style, { top: o.full ? '250px' : '150px', height: '250px' }); else Object.assign(c.style, { top: 'auto', bottom: '58px' });
+    if (tall) Object.assign(c.style, { top: o.full || o.type === 'story' ? '250px' : '150px', height: '250px' }); else Object.assign(c.style, { top: 'auto', bottom: '58px' });
 };
 
 window.render = async t => {
     const o = S.findLast(s => t >= s.a) || S[0], prev = S[o.i - 1], hex = x => [1, 3, 5].map(j => parseInt(x.slice(j, j + 2), 16)), A = hex(prev?.tone || o.tone), Z = hex(o.tone), k0 = P(t, o.a, .5);
     document.body.style.background = `rgb(${A.map((v, j) => Math.round(lerp(v, Z[j], k0)))})`;
     if (B.pattern) $('bg').style.background = `url("data:image/svg+xml,${encodeURIComponent(B.pattern)}") ${-t * 9}px ${-t * 6}px`;
-    const isFilm = o.type === 'film'; $('scene').style.display = isFilm ? '' : 'none'; $('card').style.display = isFilm ? 'none' : ''; document.body.classList.toggle('phone', !!o.phone && !o.full); document.body.classList.toggle('full', !!o.full);
+    const isFilm = o.type === 'film'; $('scene').style.display = isFilm ? '' : 'none'; $('card').style.display = isFilm ? 'none' : ''; document.body.classList.toggle('phone', !!o.phone && !o.full); document.body.classList.toggle('full', !!o.full || o.type === 'story'); document.body.classList.toggle('night', o.type === 'story');
     let ink = '', tags = '', dim = null;
     if (!isFilm) await CARDS[o.type](o, t);
     else {
@@ -186,7 +195,8 @@ window.render = async t => {
         if (!o.full) ink += o.phone ? `<circle cx=${ux} cy=${uy} r=${fr[2] ? 34 : 42} fill="${B.c.ink}" fill-opacity=${fr[2] ? .34 : .18} stroke=#fff stroke-width=5 />`
             : `<g transform="translate(${ux} ${uy}) scale(${2.1 * (fr[2] ? .86 : 1)})"><path d="M0 0v21.500l5.300-4.900 3.500 8.200 4-1.700-3.500-8h7.200z" fill="${B.c.ink}" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></g>`;
     }
-    if (o.full && o.title) tags += `<h1 class=abs style="width:${W}px;padding:0 70px;top:${tall ? 262 : 70}px;font-size:${o.size || 124}px;transform:scale(${back(P(t, o.a + .05, .4))})">${rich(o.title)}</h1>${o.pill ? `<div class=abs style="width:${W}px;top:${tall ? 420 : 860}px;display:grid;place-items:center;transform:scale(${back(P(t, o.a + .3, .4))})"><div class=pill style="font-size:50px;padding:20px 52px 26px">${esc(o.pill)}</div></div>` : ''}`;
+    if (o.full && o.title) tags += `<h1 class=abs style="width:${W}px;padding:0 70px;top:${tall ? 262 : 70}px;font-size:${o.size || Math.min(124, Math.floor((W - 140) / (o.title.replace(/\*/g, '').length * .66)))}px;transform:scale(${back(P(t, o.a + .05, .4))})">${rich(o.title)}</h1>${o.pill ? `<div class=abs style="width:${W}px;top:${tall ? 420 : 860}px;display:grid;place-items:center;transform:scale(${back(P(t, o.a + .3, .4))})"><div class=pill style="font-size:50px;padding:20px 52px 26px">${esc(o.pill)}</div></div>` : ''}`;
+    if (o.tag) tags += `<div class="abs hand" style="width:${W}px;text-align:center;top:${tall ? 165 : 20}px;font-size:${tall ? 56 : 44}px">${esc(o.tag)}</div>`;
     // Where we are in a how-to: "Step 1", above the words.
     const st = $('stepno'); st.style.display = o.step ? '' : 'none';
     if (o.step) { st.textContent = o.step; st.style.top = (tall ? 78 : 40) + 'px'; st.style.transform = `translateX(-50%) scale(${prev?.step === o.step ? 1 : back(P(t, o.a, .45))})`; }
@@ -200,6 +210,7 @@ window.render = async t => {
 
 // The cover or thumbnail: a few huge words and one real picture.
 window.thumb = async () => {
+    document.body.classList.remove('full', 'night');
     const T = J.thumb || {}, pics = T.pics || []; for (const i of ['scene', 'stepno', 'dim', 'chap', 'cap', 'line', 'ink', 'tags']) $(i).style.display = 'none';
     document.body.style.background = T.tone || TONE[(T.toneNo ?? 0) % TONE.length]; if (B.pattern) $('bg').style.background = `url("data:image/svg+xml,${encodeURIComponent(B.pattern)}")`;
     $('card').style.display = ''; made = '';
