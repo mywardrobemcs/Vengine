@@ -89,6 +89,25 @@ async function film(browser, state, scene) {
             await moves.click(s, { x: .3 });
             for (let i = 0; i < text.length; i++) { await p.keyboard.type(text[i]); await shoot(2 + (text[i] === ' ' ? 1 : 0) + (i % 7 === 3 ? 1 : 0)); }
         },
+        // Typed where the caret already is.
+        async keys(text) { for (const c of text) { await p.keyboard.type(c); await shoot(c === ' ' ? 3 : 2); } },
+        // Clicks right after these words in a text box.
+        async caret(s, words) {
+            await box(s);
+            const at = await (await find(s)).evaluate((e, w) => {
+                const i = e.value.indexOf(w); if (i < 0) return null;
+                const c = getComputedStyle(e), h = parseFloat(c.lineHeight) || 20, r = e.getBoundingClientRect(), y = parseFloat(c.paddingTop) + (e.value.slice(0, i).split('\n').length - .5) * h;
+                if (y - e.scrollTop > r.height - h) e.scrollTop = y - r.height / 2;
+                return { x: r.x + r.width * .45, y: r.y + y - e.scrollTop, end: i + w.length };
+            }, words);
+            if (!at) throw new Error('those words are not in the box');
+            await glide(at.x, at.y); await shoot(2); await p.mouse.down(); await p.mouse.up();
+            await (await find(s)).evaluate((e, i) => { e.focus(); e.setSelectionRange(i, i); }, at.end); await shoot(4);
+        },
+        // Chooses the first entry of a drop-down that has these words.
+        async pick(s, words) { await moves.point(s); const l = await find(s), v = await l.evaluate((e, w) => [...e.options].find(o => o.text.includes(w))?.value, words); if (v === undefined) throw new Error('no such choice'); await l.selectOption(v); await shoot(8); },
+        // A file of the site's own, given to a file box.
+        async upload(s, u) { const r = await p.request.get(abs(u)); if (!r.ok()) throw new Error(`the file answered ${r.status()}`); await (await find(s)).setInputFiles({ name: u.split('/').pop(), mimeType: r.headers()['content-type'] || 'application/octet-stream', buffer: await r.body() }); await shoot(6); },
         async clear(s) { await (await find(s)).fill(''); await shoot(2); },
         async press(key) { await p.keyboard.press(key); await shoot(3); },
         async point(s, o = {}) { const b = await box(s); await glide(b.x + b.width * (o.x ?? .5), b.y + b.height * (o.y ?? .5), 18); },

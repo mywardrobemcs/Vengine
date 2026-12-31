@@ -41,6 +41,8 @@ module.exports = () => {
         }
     };
     window.__rec = v => { rec = v; };
+    // A page that scrolls itself smoothly would still be moving when the hand arrives.
+    for (const f of ['scrollTo', 'scrollIntoView']) { const o = f === 'scrollTo' ? window : Element.prototype, was = o[f]; o[f] = function (...a) { if (a[0]?.behavior === 'smooth') a[0] = { ...a[0], behavior: 'instant' }; return was.apply(this, a); }; }
     window.__watch = {};
     window.__rects = () => {
         const o = {};
